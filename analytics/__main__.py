@@ -4,12 +4,11 @@ import hashlib
 import io
 import re
 import sqlite3
-from pathlib import Path
 from urllib.parse import urlsplit
 from zipfile import ZipFile
 
 from .core import (
-    ROOT, SOURCE_TAKEOUT, csv_video_id, directory, get, history, integers, local_time, main,
+    ROOT, SOURCE_TAKEOUT, csv_video_id, directory, get, history, integers, main,
     norm, playlists, report, sao_paulo, series, table, tables, timestamp,
 )
 
