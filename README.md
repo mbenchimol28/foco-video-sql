@@ -2,7 +2,7 @@
 
 Projeto de análise de YouTube em **PostgreSQL**, com modelo semântico e cinco páginas nativas em Power BI Desktop.
 
-[Relatório e demonstração pública](https://mbenchimol28.github.io/foco-video-sql/) · [Projeto Power BI público](demo/power-bi.zip)
+[Relatório para celular e demonstração pública](https://mbenchimol28.github.io/foco-video-sql/) · [Projeto Power BI público](demo/power-bi.zip)
 
 As cinco páginas do Power BI também têm layout de telefone. A visão geral coloca filtros, indicadores, tendência e rankings em ordem de leitura vertical.
 
