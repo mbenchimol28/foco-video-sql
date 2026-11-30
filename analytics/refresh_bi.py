@@ -1,4 +1,5 @@
 from collections import Counter
+import re
 from contextlib import closing
 
 from .source_files import public_rows, seconds
@@ -15,6 +16,25 @@ CATEGORY = {
 }
 
 
+# Editorial classification of titles in the history, separate from YouTube categories.
+TOPICS = {
+    "Música": r"\b(?:videoclipe|lyric video|lyrics|official music video|official audio|karaok[eê]|ac[úu]stico|remix)\b",
+    "Games": r"\b(?:gameplay|playthrough|speedrun|walkthrough|detonado)\b",
+    "Esportes": r"\b(?:gols|gol do|melhores momentos|futebol|campeonato brasileiro|ufc|basquete)\b",
+    "Tutoriais": r"\b(?:como (?:fazer|criar|usar|instalar|configurar)|tutorial|passo a passo)\b",
+    "Notícias": r"\b(?:telejornal|notici[aá]rio|jornal nacional|breaking news)\b",
+    "Podcasts": r"\b(?:podcast|videocast)\b",
+}
+
+
+def video_topic(title):
+    if title:
+        matches = [topic for topic, pattern in TOPICS.items() if re.search(pattern, title, re.IGNORECASE)]
+        if len(matches) == 1:
+            return matches[0]
+    return "Sem classificação"
+
+
 def takeout(source):
     rows = []
     audit = Counter()
@@ -25,14 +45,17 @@ def takeout(source):
             continue
         watch = row["kind"] == "watch"
         valid = row["status"] == "valid"
+        title = row.get("title") if valid and watch else None
+        channel = row.get("channel") if valid and watch else None
         event(rows, "Visualização" if watch else "Pesquisa", at=row.get("at"), state=STATUS[row["status"]],
               ConteudoID=row.get("video_id") if valid else None,
-              Titulo=row.get("title") if valid and watch else None,
-              Origem=(row.get("channel") or "Canal indisponível") if watch and valid else None,
+              Titulo=title, Origem=channel, Canal=channel,
+              Tema=video_topic(title) if watch and valid else None,
               Categoria="Consumo")
     for _, _, data in tables(source, "inscricoes", "subscriptions"):
         for row in data:
-            event(rows, "Inscrição", Origem=get(row, "titulodocanal", "channeltitle"), Categoria="Acervo")
+            channel = get(row, "titulodocanal", "channeltitle")
+            event(rows, "Inscrição", Origem=channel, Canal=channel, Categoria="Acervo")
     for _, fields, data in tables(source, "metadadosdovideo", "videometadata"):
         if "duracaoaproximadams" not in fields:
             audit["Metadados auxiliares de vídeos"] += len(data)
@@ -80,9 +103,10 @@ def demo(source):
         seen.add(key)
         category_key = get(values, "categoryid")
         at = timestamp(get(values, "publishedat"))
+        genre = CATEGORY.get(category_key, f"Categoria {category_key}" if category_key else "Indefinida")
         event(rows, "Vídeo público", day=at.date() if at else None, ConteudoID=key,
               Titulo=get(values, "title"), Origem=get(values, "channeltitle"), Album=get(values, "query"),
-              Categoria=CATEGORY.get(category_key, f"Categoria {category_key}" if category_key else "Indefinida"),
+              Canal=get(values, "channeltitle"), Categoria=genre, Tema=genre,
               Visualizacoes=integers(get(values, "viewcount")), Curtidas=integers(get(values, "likecount")),
               Comentarios=integers(get(values, "commentcount")), Duracao=seconds(get(values, "durationseconds")))
     return rows, dict(audit)
@@ -104,6 +128,8 @@ def in_postgres(rows, mode, config):
         with conn.cursor() as cur:
             cur.execute("SELECT pg_advisory_xact_lock(135917)")
             cur.execute(f'CREATE TABLE IF NOT EXISTS report.fato ({schema}, PRIMARY KEY ("Linha"))')
+            for name in ("Artista", "Canal", "Tema"):
+                cur.execute(f'ALTER TABLE report.fato ADD COLUMN IF NOT EXISTS "{name}" text')
             cur.execute("TRUNCATE report.fato")
             with cur.copy(f"COPY report.fato ({names}) FROM STDIN") as pipe:
                 for row in rows:
