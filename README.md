@@ -1,73 +1,68 @@
 # Foco Vídeo
 
-O Foco Vídeo analisa consumo, inscrições e publicações no YouTube com **SQLite**. O painel usa superfícies grafite, destaques em vermelho e uma grade de indicadores e rankings. O projeto roda com dois conjuntos de dados independentes.
+Projeto de análise de YouTube em **PostgreSQL**, com modelo semântico e cinco páginas nativas em Power BI Desktop.
 
-[Dashboard público](https://mbenchimol28.github.io/foco-video-sql/) · [Excel da demonstração](demo/relatorio.xlsx)
+[Relatório e demonstração pública](https://mbenchimol28.github.io/foco-video-sql/) · [Projeto Power BI público](demo/power-bi.zip)
 
-## Perguntas e resultados
+## Painel
 
-| Pergunta | Análise |
+| Página | Pergunta |
 |---|---|
-| Quando usei mais o YouTube? | Eventos por semana, mês e hora local |
-| O que concentrou minha atividade? | Vídeos e canais mais frequentes, pesquisas, comentários e chats |
-| O que está na minha conta? | Inscrições, publicações, playlists e volume dos arquivos MP4 |
-| Como categorias e canais diferem na amostra pública? | Volume de vídeos, totais e taxa de curtidas por visualizações elegíveis |
+| Visão geral | Quais indicadores descrevem o recorte e onde se concentra o volume? |
+| Tendências | Como o volume muda ao longo do tempo e por dia, horário ou categoria? |
+| Conteúdo | Quais origens se destacam e como comparar seus indicadores? |
+| Detalhamento | Quais registros explicam o resultado no contexto dos filtros? |
+| Metodologia | O que foi medido e como reconciliar a carga com a fonte? |
 
-A demonstração usa **3.951 vídeos de 2.474 canais**. A soma de visualizações é **32,57 bilhões** nos registros da amostra. As contagens são observações acumuladas dos vídeos selecionados pela autora. A série por ano representa datas de publicação dos vídeos da amostra. [YouTube Video Metadata, v1](https://data.mendeley.com/datasets/4gf2nhbr9d/1)
+A versão pública usa 3.951 vídeos de **YouTube Video Metadata v1**. A versão pessoal é gerada localmente do Google Takeout. A demonstração redistribui metadados selecionados e agregações com atribuição. [Fonte pública](https://data.mendeley.com/datasets/4gf2nhbr9d/1)
 
-## Fluxo
+## Fluxo de dados
 
 ```mermaid
 flowchart LR
-  E["Takeout local ou CSV público"] --> P["Validação e carga Python"]
-  P --> S["SQLite: tabelas, índices e views"]
-  S --> R["Snapshot report.json"]
-  R --> D["Dashboard responsivo"]
-  R --> X["Excel"]
+  A["Takeout ou base pública"] --> B["Normalização em Python"]
+  B --> S["SSH Ed25519 em loopback"]
+  S --> D["PostgreSQL em rede interna Docker"]
+  D --> L["Leitura e reconciliação"]
+  L --> P["Power Query, DAX e Power BI"]
+  L --> H["Relatório analítico em HTML"]
+  L --> R["Validação independente em R"]
 ```
 
-O modo pessoal classifica a origem do evento pelo identificador do produto ou host. Google Ads e registros que não representam visualizações ou pesquisas entram na auditoria. O banco armazena um registro por ocorrência, preservando o segundo evento mesmo quando duas ocorrências são idênticas. O modelo e as views estão em `sql/schema.sql` e `sql/demo.sql`.
+O modelo relaciona fatos, calendário e categorias. O Power BI importa um snapshot portátil da extração. Para incorporar uma fonte nova, execute o pipeline novamente em outra pasta.
 
-## Rodar no Windows
+## Executar no Windows
 
-Use Python 3.12+ e execute na raiz do repositório.
+Use Docker Desktop com motor Linux ativo, PowerShell 7, Python 3.12+ e Power BI Desktop atualizado. Na raiz do projeto, execute:
 
 ```powershell
 python -m pip install -r requirements.txt
-
+$runtime = '../foco-video-sql-runtime'
+pwsh -NoProfile -File ./tools/start-stack.ps1 -Runtime $runtime
 $origem = 'D:\caminho\Takeout\YouTube e YouTube Music'
-python -m analytics build --mode takeout --source $origem --out ../foco-video-privado
-python -m analytics serve --out ../foco-video-privado
+python -m analytics.refresh_bi --mode takeout --source $origem --runtime $runtime --out ../foco-video-sql-pessoal
 ```
 
-Em outro terminal, abra `http://127.0.0.1:8765/`. Para reproduzir a demonstração, use o CSV aprovado.
+Abra o arquivo `.pbip` gerado. Na primeira abertura, use **Página Inicial → Atualizar** para carregar o snapshot. Use **Arquivo → Salvar como** para gravar um `.pbix` com o modelo processado. Abra `Relatorio.html` para ler conclusões, evidências e limites.
+
+Para reproduzir o recorte público:
 
 ```powershell
-$fonte = Get-Content data/source.json -Raw | ConvertFrom-Json
-Invoke-WebRequest -Uri $fonte.download -OutFile ../youtube-video-metadata-v1.csv
-python -m analytics build --mode demo --source ../youtube-video-metadata-v1.csv --out ../foco-video-demo
-python -m analytics serve --out ../foco-video-demo --port 8767
+$fonte = Get-Content ./data/source.json -Raw | ConvertFrom-Json
+Invoke-WebRequest -Uri $fonte.download -OutFile ../youtube.csv
+python -m analytics.refresh_bi --mode demo --source ../youtube.csv --runtime $runtime --out ../foco-video-sql-demo
+Rscript ./analysis/perfil.R ../foco-video-sql-demo
 ```
 
-## Planilha e painel
+Em Docker, execute R com a imagem oficial `r-base:4.5.1` e `--network none`. Monte `analysis/perfil.R` em `/perfil.R` como somente leitura e o diretório da saída em `/entrega`. O comando do contêiner é `Rscript /perfil.R /entrega`.
 
-O comando `build` grava um snapshot completo e retorna o caminho. `current` devolve esse caminho depois. `serve` disponibiliza o painel no endereço local mostrado no terminal. A planilha da demonstração também pode ser baixada [diretamente](demo/relatorio.xlsx).
-
-O gerador opcional `tools/workbook.mjs` lê o `report.json` do snapshot e cria `relatorio.xlsx` no mesmo diretório. Use Node.js com o runtime `@oai/artifact-tool` do Codex. No Windows, copie o gerador para um diretório de trabalho externo ao Git e crie ali uma junção `node_modules` para a pasta de módulos indicada por **Workspace Dependencies**.
-
-```powershell
-node <diretorio-do-gerador>/workbook.mjs <pasta-do-snapshot>
-```
-
-O painel e o Excel usam os mesmos indicadores. O Excel tem resumo, gráfico com dados vinculados à planilha, séries, tabelas e auditoria. A busca do painel filtra a tabela selecionada. Os cartões resumem a importação completa. Horários pessoais são exibidos em `America/Sao_Paulo`.
-
-## Testes e publicação
+## Verificação e publicação
 
 ```powershell
 python -m unittest discover -s tests -v
-python tools/stage_demo.py ../site-demo-verificado
+python tools/publish_bi.py ../site-verificado
 ```
 
-O GitHub Actions verifica a origem e os hashes, empacota o site e faz o deploy. Ao atualizar a fonte, revise a licença, versione o manifesto, reproduza o relatório público e a planilha e só então atualize `demo/sha256.json`. Ative **GitHub Actions** como origem em **Settings > Pages** ao criar um fork publicável.
+Para atualizar a demonstração, execute `python tools/publish_bi.py <pasta-publica> --release` após o R. A CI confere procedência, contagens do modelo e hashes antes do deploy. O ZIP abre como projeto nativo no Desktop.
 
-O código usa a licença [MIT](LICENSE). Os dados públicos derivados seguem a atribuição em [DATA_LICENSE.md](DATA_LICENSE.md). Veja também [Dicionário de dados e metodologia](docs/dados.md) e [Segurança](SECURITY.md).
+[Dados e DAX](docs/dados.md) · [Plano de segurança](SECURITY.md) · [Licença MIT](LICENSE) · [Atribuição das bases](DATA_LICENSE.md)

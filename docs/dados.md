@@ -1,18 +1,23 @@
-# Dados e metodologia
+# Dados e medidas
 
-| Tabela ou visão | Unidade | Campos analíticos |
-|---|---|---|
-| `activity` | Uma linha do histórico | ação, data e hora local, UTC, classificação, IDs opcionais de vídeo e canal |
-| `video` | Um ID de vídeo conhecido | título, canal, publicação, visibilidade, categoria, duração em milissegundos, autoria |
-| `channel` | Um identificador de canal | nome e ID; na ausência de URL reconhecível, a identificação do histórico usa o nome exibido |
-| `subscription` | Um canal inscrito | ID do canal |
-| `playlist` e `playlist_member` | Uma playlist e uma linha de associação | ID, visibilidade, posição de origem, ID do vídeo |
-| `interaction` | Um comentário ou mensagem | tipo, ID do evento, vídeo opcional, data |
-| `media` | Um arquivo MP4 | tamanho em bytes |
-| `public_video` | Um vídeo da amostra pública | categoria e data de publicação, visualizações, curtidas, comentários e duração em segundos |
+| Objeto | Granularidade |
+|---|---|
+| Fato | Uma unidade de informação da fonte, com tipo, estado, ID disponível, data, origem e medidas da unidade |
+| Calendario | Um dia por ano abrangido pela fonte, com mês, trimestre e dia da semana ordenado |
+| Categorias | Uma linha por categoria, usada como dimensão |
+| Qualidade | Uma linha por controle da origem ou da carga |
 
-- **Visualizações registradas** são eventos de visualização do YouTube na exportação. Registros de Ads são auditados separadamente. Vídeos identificados usam IDs únicos. Horas assistidas exigiriam duração observada de cada sessão.
-- **Inscrições** representam os canais presentes no arquivo daquela exportação. Os metadados de publicação têm uma origem diferente do inventário de arquivos MP4.
-- **Playlists** são ligadas às suas tabelas de itens por título normalizado e sem ambiguidade. Itens não resolvidos continuam no banco com associação vazia e são contabilizados. Os metadados auxiliares entram na reconciliação por arquivo.
-- **Curtidas por 100 visualizações** usa a soma de curtidas dividida pela soma de visualizações somente nas linhas com curtidas conhecidas e visualizações maiores que zero. Ausência de valores é representada por campo vazio. Categorias públicas são os IDs presentes no CSV de origem.
-- Séries semanais usam início na segunda-feira. O recorte deriva das datas exportadas e não é extrapolado para todo o histórico. Cada execução é reconstruída da origem e o relatório aponta para um único snapshot.
+As dimensões de data e categoria filtram o fato. A tabela de qualidade permanece independente para conservar as contagens da origem.
+
+| Medida | Regra |
+|---|---|
+| Eventos | `COUNTROWS(Fato)` no contexto de filtros |
+| IDs distintos | `DISTINCTCOUNTNOBLANK` para eventos elegíveis |
+| Média móvel de 7 dias | Média diária com dias sem eventos incluídos, entre a primeira e a última ocorrência observada |
+| Cobertura | Número de registros com atributo observado dividido pelo total elegível |
+| Participação da categoria | Volume do contexto sobre o total ao remover apenas a dimensão de categoria |
+| Duração | Duração registrada convertida de segundos para minutos |
+
+**Visualização registrada** conta uma ocorrência válida. Ads e registros de outro tipo aparecem nos controles. Inscrições representam o estoque no arquivo. A taxa pública divide as curtidas pelas visualizações apenas nas linhas elegíveis, e os totais públicos são acumulados dos vídeos publicados no recorte.
+
+O fuso para os eventos pessoais é `America/Sao_Paulo`. Os indicadores representam a fonte efetivamente disponível. A consulta DAX de conferência está em `Painel.SemanticModel/DAXQueries` e pode ser confrontada com a saída do R.

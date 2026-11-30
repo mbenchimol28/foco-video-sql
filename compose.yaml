@@ -1,0 +1,39 @@
+services:
+  database:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: operator
+      POSTGRES_PASSWORD: "${DB_ROOT_PASSWORD:?execute tools/start-stack.ps1}"
+      POSTGRES_INITDB_ARGS: "--auth-host=scram-sha-256"
+      DB_DEMO_LOADER: "${DB_DEMO_LOADER:?execute tools/start-stack.ps1}"
+      DB_DEMO_READER: "${DB_DEMO_READER:?execute tools/start-stack.ps1}"
+      DB_TAKEOUT_LOADER: "${DB_TAKEOUT_LOADER:?execute tools/start-stack.ps1}"
+      DB_TAKEOUT_READER: "${DB_TAKEOUT_READER:?execute tools/start-stack.ps1}"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+      - ./docker/postgres-init.sh:/docker-entrypoint-initdb.d/10-portfolio.sh:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U operator -d postgres"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  gateway:
+    build: ./docker/ssh
+    environment:
+      PORTFOLIO_DESTINATION: "database:5432"
+    ports: ["127.0.0.1:22265:2222"]
+    volumes:
+      - ssh_keys:/hostkeys
+      - "${ANALYTICS_SSH_CLIENT_PUBLIC:?execute tools/start-stack.ps1}:/run/portfolio/client.pub:ro"
+    networks: [data, ingress]
+    depends_on:
+      database:
+        condition: service_healthy
+volumes:
+  pg_data:
+  ssh_keys:
+networks:
+  data:
+    internal: true
+  ingress: {}
