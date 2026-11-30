@@ -4,6 +4,10 @@ Projeto de análise de YouTube em **PostgreSQL**, com modelo semântico e cinco 
 
 [Relatório e demonstração pública](https://mbenchimol28.github.io/foco-video-sql/) · [Projeto Power BI público](demo/power-bi.zip)
 
+Análise, modelagem e design por **Michel Benchimol**. A demonstração usa dados coletados por **Tisha Nawani**, sob **CC BY 4.0**. [Base original](https://data.mendeley.com/datasets/4gf2nhbr9d/1) · [Licença dos dados](https://creativecommons.org/licenses/by/4.0/)
+
+O ranking mostra títulos e canais. Na demonstração, a categoria vem da base pública. No histórico pessoal, o campo de tema usa palavras do título e mantém os casos sem evidência suficiente como **Sem classificação**.
+
 ## Painel
 
 | Página | Pergunta |
